@@ -8,7 +8,13 @@ from gundi_core.schemas.v2 import Integration
 
 from app.actions import handlers
 from app.actions.configurations import AuthenticateConfig, PullEventsConfig
-from app.bluetrax_v202503 import BluetraxLoginRejected, FleetCurrentLocations, LoginResponse
+from app.bluetrax_v202503 import (
+    BluetraxLoginRejected,
+    CurrentLocation,
+    FleetCurrentLocations,
+    HistoryItem,
+    LoginResponse,
+)
 from app.services.errors import IntegrationAuthError, format_error_message
 from app.services.retry_policies import is_retryable_failure
 from app.services.state import IntegrationStateManager
@@ -297,3 +303,49 @@ async def test_pull_observations_resumes_as_soon_as_the_credentials_change(
     state_manager_on_mock_redis.delete.assert_called_once_with(
         f"integration_state.{bluetrax_integration.id}.pull_observations_quiet.no-source"
     )
+
+
+def _current_location():
+    return CurrentLocation(
+        device_timezone=3,
+        unit_id="unit-1",
+        fixtime=datetime.datetime(2026, 12, 9, 8, 0, tzinfo=datetime.timezone.utc),
+        location="Naboisho",
+        speed=12,
+        course=90,
+        longitude=35.1,
+        latitude=-1.4,
+        mileage=1000,
+        reg_no="KDA 123A",
+    )
+
+
+def _history_item():
+    return HistoryItem(
+        unit_id="unit-1",
+        fixtime="12/09/2026 08:00:00 AM",
+        speed=12,
+        course=90,
+        longitude=35.1,
+        latitude=-1.4,
+        reg_no="KDA 123A",
+        driver="",
+        location="Naboisho",
+        device_timezone=3,
+    )
+
+
+@pytest.mark.parametrize(
+    "transform, item",
+    [
+        (handlers.transform_current_location, _current_location),
+        (handlers.transform_history_item, _history_item),
+    ],
+)
+def test_transforms_name_the_source_but_leave_subject_name_out_of_additional(transform, item):
+    # EarthRanger renames the subject to additional.subject_name on every
+    # observation, which would undo names users set in EarthRanger.
+    observation = transform(item())
+
+    assert observation["source_name"] == "KDA 123A"
+    assert "subject_name" not in observation["additional"]
