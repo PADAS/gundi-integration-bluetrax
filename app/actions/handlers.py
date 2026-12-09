@@ -203,7 +203,6 @@ def transform_current_location(item: CurrentLocation):
             "course": item.course,
             "device_timezone": item.device_timezone,
             "unit_id": item.unit_id,
-            "subject_name": item.reg_no,
             "_from": "current_location"
         }
     }
@@ -227,7 +226,6 @@ def transform_history_item(item: HistoryItem):
             "course": item.course,
             "device_timezone": item.device_timezone,
             "unit_id": item.unit_id,
-            "subject_name": item.reg_no,
             "_from": "history_item"
         }
     }
