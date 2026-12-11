@@ -349,3 +349,45 @@ def test_transforms_name_the_source_but_leave_subject_name_out_of_additional(tra
 
     assert observation["source_name"] == "KDA 123A"
     assert "subject_name" not in observation["additional"]
+
+
+@pytest.mark.parametrize("configured, expected", [(None, "vehicle"), ("", "vehicle"), ("  truck ", "truck")])
+def test_pull_config_subject_type_defaults_to_vehicle(configured, expected):
+    data = {} if configured is None else {"subject_type": configured}
+
+    assert PullEventsConfig.parse_obj(data).subject_type == expected
+
+
+@pytest.mark.asyncio
+async def test_pull_observations_sends_the_configured_subject_type(
+    mocker,
+    state_manager_on_mock_redis,
+    bluetrax_integration,
+    login_response,
+    mock_publish_event,
+):
+    mocker.patch("app.services.activity_logger.publish_event", mock_publish_event)
+    mocker.patch.object(handlers, "authenticate", mocker.AsyncMock(return_value=login_response))
+    mocker.patch.object(
+        handlers,
+        "get_fleet_current_locations",
+        mocker.AsyncMock(
+            return_value=FleetCurrentLocations(response="success", data=[_current_location()])
+        ),
+    )
+    send_observations = mocker.patch.object(
+        handlers, "send_observations_to_gundi", mocker.AsyncMock(return_value=[])
+    )
+
+    await handlers.action_pull_observations(
+        integration=bluetrax_integration, action_config=PullEventsConfig(subject_type="truck")
+    )
+
+    observations = send_observations.await_args.args[0]
+    assert [o["subject_type"] for o in observations] == ["truck"]
+
+
+def test_type_description_defaults_to_the_portal_text():
+    from app import settings
+
+    assert settings.INTEGRATION_TYPE_DESCRIPTION == "Vehicle location, speed and address from Bluetrax."
