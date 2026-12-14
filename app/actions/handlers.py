@@ -2,7 +2,7 @@ import hashlib
 import httpx
 import logging
 from datetime import datetime, timezone, timedelta
-from app.actions.configurations import AuthenticateConfig, PullEventsConfig
+from app.actions.configurations import DEFAULT_SUBJECT_TYPE, AuthenticateConfig, PullEventsConfig
 from app.services.activity_logger import activity_logger, log_action_activity
 from app.services.action_scheduler import crontab_schedule
 from app.services.gundi import send_observations_to_gundi
@@ -121,7 +121,10 @@ async def action_pull_observations(integration:Integration, action_config: PullE
 
             currentLocations = await get_fleet_current_locations(token=auth.token)
 
-        observations = [transform_current_location(item) for item in currentLocations.data]
+        observations = [
+            transform_current_location(item, subject_type=action_config.subject_type)
+            for item in currentLocations.data
+        ]
 
         await send_observations_to_gundi(list(observations), integration_id=integration.id)
         
@@ -186,12 +189,12 @@ async def action_pull_observations(integration:Integration, action_config: PullE
     return {'finished': True}
 
 
-def transform_current_location(item: CurrentLocation):
+def transform_current_location(item: CurrentLocation, subject_type: str = DEFAULT_SUBJECT_TYPE):
     return {
         "source_name": item.reg_no,
         "source": item.unit_id,
         "type": "tracking-device",
-        "subject_type": "vehicle",
+        "subject_type": subject_type,
         "recorded_at": item.fixtime,
         "location": {
             "lat": item.latitude,
@@ -208,12 +211,12 @@ def transform_current_location(item: CurrentLocation):
     }
 
 
-def transform_history_item(item: HistoryItem):
+def transform_history_item(item: HistoryItem, subject_type: str = DEFAULT_SUBJECT_TYPE):
     return {
         "source_name": item.reg_no,
         "source": item.unit_id,
         "type": "tracking-device",
-        "subject_type": "vehicle",
+        "subject_type": subject_type,
         "recorded_at": item.fixtime,
         "location": {
             "lat": item.latitude,

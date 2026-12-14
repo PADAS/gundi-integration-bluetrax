@@ -17,5 +17,22 @@ class AuthenticateConfig(AuthActionConfiguration, ExecutableActionMixin):
     )
 
 
+# The subject type Bluetrax positions have always carried.
+DEFAULT_SUBJECT_TYPE = "vehicle"
+
+
 class PullEventsConfig(PullActionConfiguration):
-    pass
+    subject_type: str = pydantic.Field(
+        DEFAULT_SUBJECT_TYPE,
+        title="Subject type",
+        description=(
+            "The EarthRanger subject type given to vehicles seen for the first time, for example car "
+            "or truck. Defaults to vehicle. Vehicles already in EarthRanger keep their type."
+        ),
+    )
+
+    @pydantic.validator("subject_type", pre=True)
+    def _blank_subject_type_is_the_default(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value or DEFAULT_SUBJECT_TYPE
